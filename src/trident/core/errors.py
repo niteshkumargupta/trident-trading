@@ -26,7 +26,10 @@ class DataGapError(DataError):
         from trident.core.events import iso
 
         self.instrument, self.start_ms, self.end_ms, self.dataset = (
-            instrument, start_ms, end_ms, dataset,
+            instrument,
+            start_ms,
+            end_ms,
+            dataset,
         )
         super().__init__(
             f"missing {dataset} for {instrument} between {iso(start_ms)} and {iso(end_ms)}; "

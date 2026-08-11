@@ -264,8 +264,9 @@ def _fill_metrics(m: Metrics, fills: list) -> None:
     m.maker_fill_ratio = maker / len(fills)
 
 
-def deflated_sharpe(sharpe: float, n_trials: int, n_obs: int,
-                    skew: float = 0.0, kurtosis: float = 3.0) -> float:
+def deflated_sharpe(
+    sharpe: float, n_trials: int, n_obs: int, skew: float = 0.0, kurtosis: float = 3.0
+) -> float:
     """Bailey & Lopez de Prado's Deflated Sharpe Ratio.
 
     A Sharpe of 2.0 found after 500 configurations is not a Sharpe of 2.0. Reported by
@@ -280,8 +281,6 @@ def deflated_sharpe(sharpe: float, n_trials: int, n_obs: int,
     e_max = (1 - euler) * nd.inv_cdf(1 - 1 / n_trials) + euler * nd.inv_cdf(
         1 - 1 / (n_trials * math.e)
     )
-    denom = math.sqrt(
-        max(1e-12, 1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2)
-    )
+    denom = math.sqrt(max(1e-12, 1 - skew * sharpe + (kurtosis - 1) / 4 * sharpe**2))
     z = (sharpe - e_max) * math.sqrt(n_obs - 1) / denom
     return nd.cdf(z)

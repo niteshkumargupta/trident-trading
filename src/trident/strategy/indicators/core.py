@@ -38,7 +38,7 @@ except Exception:  # pragma: no cover
 Array = np.ndarray
 
 
-def _src(view, source: str) -> Array:  # noqa: ANN001
+def _src(view, source: str) -> Array:
     return view.source(source) if hasattr(view, "source") else np.asarray(view, dtype=np.float64)
 
 
@@ -109,37 +109,37 @@ def _rolling_min(x: Array, w: int) -> Array:
 # --------------------------------------------------------------------------- simple
 
 
-def sma(view, period: int = 20, source: str = "close", sequential: bool = False):  # noqa: ANN001
+def sma(view, period: int = 20, source: str = "close", sequential: bool = False):
     x = _src(view, source)
     if x.size < period:
         return _out(np.full(x.size, np.nan), sequential)
     c = np.cumsum(np.insert(x, 0, 0.0))
     out = np.full(x.size, np.nan)
-    out[period - 1:] = (c[period:] - c[:-period]) / period
+    out[period - 1 :] = (c[period:] - c[:-period]) / period
     return _out(out, sequential)
 
 
-def ema(view, period: int = 20, source: str = "close", sequential: bool = False):  # noqa: ANN001
+def ema(view, period: int = 20, source: str = "close", sequential: bool = False):
     x = _src(view, source)
     if x.size == 0:
         return _out(x, sequential)
     return _out(_ema_kernel(x, 2.0 / (period + 1.0)), sequential)
 
 
-def rma(view, period: int = 14, source: str = "close", sequential: bool = False):  # noqa: ANN001
+def rma(view, period: int = 14, source: str = "close", sequential: bool = False):
     return _out(_wilder_kernel(_src(view, source), period), sequential)
 
 
-def stdev(view, period: int = 20, source: str = "close", sequential: bool = False):  # noqa: ANN001
+def stdev(view, period: int = 20, source: str = "close", sequential: bool = False):
     x = _src(view, source)
     out = np.full(x.size, np.nan)
     if x.size >= period:
         w = np.lib.stride_tricks.sliding_window_view(x, period)
-        out[period - 1:] = w.std(axis=1, ddof=1)
+        out[period - 1 :] = w.std(axis=1, ddof=1)
     return _out(out, sequential)
 
 
-def roc(view, period: int = 1, source: str = "close", sequential: bool = False):  # noqa: ANN001
+def roc(view, period: int = 1, source: str = "close", sequential: bool = False):
     x = _src(view, source)
     out = np.full(x.size, np.nan)
     if x.size > period:
@@ -148,7 +148,7 @@ def roc(view, period: int = 1, source: str = "close", sequential: bool = False):
     return _out(out, sequential)
 
 
-def log_returns(view, source: str = "close", sequential: bool = True):  # noqa: ANN001
+def log_returns(view, source: str = "close", sequential: bool = True):
     x = _src(view, source)
     out = np.full(x.size, np.nan)
     if x.size > 1:
@@ -160,7 +160,7 @@ def log_returns(view, source: str = "close", sequential: bool = True):  # noqa: 
 # --------------------------------------------------------------------------- momentum
 
 
-def rsi(view, period: int = 14, source: str = "close", sequential: bool = False):  # noqa: ANN001
+def rsi(view, period: int = 14, source: str = "close", sequential: bool = False):
     x = _src(view, source)
     n = x.size
     if n <= period:
@@ -183,8 +183,14 @@ class MACD(NamedTuple):
     hist: Array | float
 
 
-def macd(view, fast: int = 12, slow: int = 26, signal: int = 9,  # noqa: ANN001
-         source: str = "close", sequential: bool = False) -> MACD:
+def macd(
+    view,
+    fast: int = 12,
+    slow: int = 26,
+    signal: int = 9,
+    source: str = "close",
+    sequential: bool = False,
+) -> MACD:
     x = _src(view, source)
     if x.size == 0:
         nan = np.full(0, np.nan)
@@ -199,8 +205,9 @@ class Stoch(NamedTuple):
     d: Array | float
 
 
-def stoch(view, period: int = 14, k_smooth: int = 3, d_smooth: int = 3,  # noqa: ANN001
-          sequential: bool = False) -> Stoch:
+def stoch(
+    view, period: int = 14, k_smooth: int = 3, d_smooth: int = 3, sequential: bool = False
+) -> Stoch:
     h, l, c = view.high, view.low, view.close  # noqa: E741
     hh, ll = _rolling_max(h, period), _rolling_min(l, period)
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -215,26 +222,26 @@ def _smooth(x: Array, w: int) -> Array:
         return x
     out = np.full(x.size, np.nan)
     win = np.lib.stride_tricks.sliding_window_view(np.nan_to_num(x, nan=0.0), w)
-    out[w - 1:] = win.mean(axis=1)
+    out[w - 1 :] = win.mean(axis=1)
     return out
 
 
 # --------------------------------------------------------------------------- volatility
 
 
-def true_range(view, sequential: bool = True):  # noqa: ANN001
+def true_range(view, sequential: bool = True):
     h, l, c = view.high, view.low, view.close  # noqa: E741
     prev = np.concatenate(([c[0]], c[:-1])) if c.size else c
     tr = np.maximum(h - l, np.maximum(np.abs(h - prev), np.abs(l - prev)))
     return _out(tr, sequential)
 
 
-def atr(view, period: int = 14, sequential: bool = False):  # noqa: ANN001
+def atr(view, period: int = 14, sequential: bool = False):
     tr = true_range(view, sequential=True)
     return _out(_wilder_kernel(tr, period), sequential)
 
 
-def natr(view, period: int = 14, sequential: bool = False):  # noqa: ANN001
+def natr(view, period: int = 14, sequential: bool = False):
     """ATR as a fraction of price — the version you actually want for position sizing,
     because it is comparable across instruments and across time."""
     a = atr(view, period, sequential=True)
@@ -250,15 +257,17 @@ class Bollinger(NamedTuple):
     width: Array | float
 
 
-def bollinger(view, period: int = 20, mult: float = 2.0, source: str = "close",  # noqa: ANN001
-              sequential: bool = False) -> Bollinger:
+def bollinger(
+    view, period: int = 20, mult: float = 2.0, source: str = "close", sequential: bool = False
+) -> Bollinger:
     mid = np.asarray(sma(view, period, source, sequential=True), dtype=np.float64)
     sd = np.asarray(stdev(view, period, source, sequential=True), dtype=np.float64)
     up, lo = mid + mult * sd, mid - mult * sd
     with np.errstate(divide="ignore", invalid="ignore"):
         width = np.where(mid > 0, (up - lo) / mid, np.nan)
-    return Bollinger(_out(up, sequential), _out(mid, sequential),
-                     _out(lo, sequential), _out(width, sequential))
+    return Bollinger(
+        _out(up, sequential), _out(mid, sequential), _out(lo, sequential), _out(width, sequential)
+    )
 
 
 class Donchian(NamedTuple):
@@ -267,7 +276,7 @@ class Donchian(NamedTuple):
     lower: Array | float
 
 
-def donchian(view, period: int = 20, sequential: bool = False) -> Donchian:  # noqa: ANN001
+def donchian(view, period: int = 20, sequential: bool = False) -> Donchian:
     up, lo = _rolling_max(view.high, period), _rolling_min(view.low, period)
     return Donchian(_out(up, sequential), _out((up + lo) / 2, sequential), _out(lo, sequential))
 
@@ -275,7 +284,7 @@ def donchian(view, period: int = 20, sequential: bool = False) -> Donchian:  # n
 # --------------------------------------------------------------------------- trend
 
 
-def adx(view, period: int = 14, sequential: bool = False):  # noqa: ANN001
+def adx(view, period: int = 14, sequential: bool = False):
     h, l = view.high, view.low  # noqa: E741
     n = h.size
     if n < period * 2:
@@ -298,8 +307,7 @@ class SuperTrend(NamedTuple):
     direction: Array | float
 
 
-def supertrend(view, period: int = 10, mult: float = 3.0,  # noqa: ANN001
-               sequential: bool = False) -> SuperTrend:
+def supertrend(view, period: int = 10, mult: float = 3.0, sequential: bool = False) -> SuperTrend:
     a = np.asarray(atr(view, period, sequential=True), dtype=np.float64)
     hl2 = (view.high + view.low) / 2.0
     upper, lower = hl2 + mult * a, hl2 - mult * a
@@ -320,7 +328,7 @@ def supertrend(view, period: int = 10, mult: float = 3.0,  # noqa: ANN001
     return SuperTrend(_out(st, sequential), _out(dr, sequential))
 
 
-def zscore(view, period: int = 100, source: str = "close", sequential: bool = False):  # noqa: ANN001
+def zscore(view, period: int = 100, source: str = "close", sequential: bool = False):
     x = _src(view, source)
     m = np.asarray(sma(view, period, source, sequential=True), dtype=np.float64)
     s = np.asarray(stdev(view, period, source, sequential=True), dtype=np.float64)
@@ -329,7 +337,7 @@ def zscore(view, period: int = 100, source: str = "close", sequential: bool = Fa
     return _out(out, sequential)
 
 
-def vwap(view, period: int = 20, sequential: bool = False):  # noqa: ANN001
+def vwap(view, period: int = 20, sequential: bool = False):
     tp = (view.high + view.low + view.close) / 3.0
     pv, v = tp * view.volume, view.volume
     out = np.full(tp.size, np.nan)
@@ -339,7 +347,7 @@ def vwap(view, period: int = 20, sequential: bool = False):  # noqa: ANN001
         num = cpv[period:] - cpv[:-period]
         den = cv[period:] - cv[:-period]
         with np.errstate(divide="ignore", invalid="ignore"):
-            out[period - 1:] = np.where(den > 0, num / den, np.nan)
+            out[period - 1 :] = np.where(den > 0, num / den, np.nan)
     return _out(out, sequential)
 
 

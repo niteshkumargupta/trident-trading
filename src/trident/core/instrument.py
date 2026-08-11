@@ -109,7 +109,7 @@ class Instrument:
     liquidation_fee: Decimal = Decimal("0.0125")
 
     active: bool = True
-    listed_at: int | None = None   # ms
+    listed_at: int | None = None  # ms
     meta: dict[str, str] = field(default_factory=dict)
 
     # ------------------------------------------------------------------ derived
@@ -153,7 +153,9 @@ class Instrument:
         so the margin model never has to branch on "do we have tiers?".
         """
         if not self.tiers:
-            mmr = Decimal("0.5") / self.max_leverage if self.max_leverage > ZERO else Decimal("0.005")
+            mmr = (
+                Decimal("0.5") / self.max_leverage if self.max_leverage > ZERO else Decimal("0.005")
+            )
             return LeverageTier(1, ZERO, Decimal("1e30"), mmr, ZERO, self.max_leverage)
         for t in reversed(self.tiers):
             if notional_value >= t.min_notional:

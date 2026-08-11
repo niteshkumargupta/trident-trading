@@ -20,15 +20,14 @@ insertions:
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 
-from trident.core.clock import SimClock, timeframe_ms
+from trident.core.clock import SimClock
 from trident.core.enums import Fidelity, MarginMode, RunMode, TradingMode
 from trident.core.errors import StrategyError
-from trident.core.events import Slice
 from trident.core.instrument import InstrumentRegistry
-from trident.core.money import ZERO, dec
+from trident.core.money import dec
 from trident.core.position import Portfolio
 from trident.engine.context import EngineContext
 from trident.engine.execution import SimulatedExecution
@@ -76,7 +75,7 @@ class EngineHandlers:
             portfolio=pf,
             clock=SimClock(),
             fill_config=fill_config or FillConfig(),
-            fidelity=Fidelity.LIVE,   # downgraded by whatever actually fills
+            fidelity=Fidelity.LIVE,  # downgraded by whatever actually fills
         )
         for iid in registry.ids():
             inst = registry.get(iid)
@@ -182,8 +181,10 @@ async def run_engine(h: EngineHandlers, strategy: Strategy) -> RunResult:
             float(ctx.portfolio.gross_exposure()),
         )
 
-    # end of data: mark open positions closed at the last known price for reporting
     await strategy.on_stop()
+    # The result carries EVERY order, not just the rejected ones. "Why did this not fill?"
+    # is unanswerable from a log that only kept the failures.
+    h.results.orders = list(h.execution.all_orders)
     return h.results.finalize(ctx, funding=h.funding, liquidation=h.liquidation)
 
 

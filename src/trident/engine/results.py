@@ -100,7 +100,7 @@ class ResultCollector:
     """LEAN's ``IResultHandler``. Samples equity, buffers fills, builds the result."""
 
     mode: RunMode
-    sample_every_ms: Millis = 0        # 0 = every slice
+    sample_every_ms: Millis = 0  # 0 = every slice
     _ts: list[int] = field(default_factory=list)
     _eq: list[float] = field(default_factory=list)
     _lev: list[float] = field(default_factory=list)
@@ -110,11 +110,15 @@ class ResultCollector:
     orders: list[Order] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
-    def sample(self, ts: Millis, equity: float, leverage: float = 0.0,
-               exposure: float = 0.0) -> None:
-        if self.sample_every_ms and self._last_sample >= 0:
-            if ts - self._last_sample < self.sample_every_ms:
-                return
+    def sample(
+        self, ts: Millis, equity: float, leverage: float = 0.0, exposure: float = 0.0
+    ) -> None:
+        if (
+            self.sample_every_ms
+            and self._last_sample >= 0
+            and ts - self._last_sample < self.sample_every_ms
+        ):
+            return
         self._ts.append(int(ts))
         self._eq.append(float(equity))
         self._lev.append(float(leverage))
@@ -131,7 +135,7 @@ class ResultCollector:
         if msg not in self.warnings:
             self.warnings.append(msg)
 
-    def finalize(self, ctx, funding=None, liquidation=None) -> RunResult:  # noqa: ANN001
+    def finalize(self, ctx, funding=None, liquidation=None) -> RunResult:
         ts = np.asarray(self._ts, dtype=np.float64)
         eq = np.asarray(self._eq, dtype=np.float64)
         pf = ctx.portfolio
@@ -141,7 +145,7 @@ class ResultCollector:
 
         if fr.get("estimated_fraction", 0) > 0:
             self.warn(
-                f"{fr['estimated_events']} of {fr['events']} funding settlements used a "
+                f"{fr['estimated_settlements']} of {fr['settlements']} funding settlements used a "
                 "fallback rate — download funding_rate history for an honest result"
             )
         if ctx.fidelity <= Fidelity.BAR_APPROX:

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Architecture and design decisions
+    url: https://github.com/niteshkumargupta/trident/blob/main/docs/ARCHITECTURE.md
+    about: Every design decision, why it was made, and which framework it came from.
+  - name: The 11-framework teardown
+    url: https://github.com/niteshkumargupta/trident/blob/main/docs/TEARDOWN.md
+    about: Source-level analysis of Freqtrade, Jesse, Hummingbot, VectorBT, Backtrader, LEAN, StockSharp, CCXT, TradingAgents, FinRL and TradeMaster.
+  - name: Discussions
+    url: https://github.com/niteshkumargupta/trident/discussions
+    about: Questions, strategy ideas, and anything not yet a bug.

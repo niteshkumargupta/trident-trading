@@ -28,10 +28,10 @@ ONE: Final = Decimal(1)
 
 
 class Rounding(StrEnum):
-    DOWN = "down"        # toward zero
-    UP = "up"            # away from zero
-    FLOOR = "floor"      # toward -inf
-    CEIL = "ceil"        # toward +inf
+    DOWN = "down"  # toward zero
+    UP = "up"  # away from zero
+    FLOOR = "floor"  # toward -inf
+    CEIL = "ceil"  # toward +inf
     NEAREST = "nearest"  # half up
 
     @property
@@ -135,7 +135,9 @@ def max_affordable_qty(
     return qty_to_step(qty, qty_step, Rounding.DOWN) if qty_step > ZERO else qty
 
 
-def notional(qty: Decimal, price: Decimal, contract_size: Decimal = ONE, linear: bool = True) -> Decimal:
+def notional(
+    qty: Decimal, price: Decimal, contract_size: Decimal = ONE, linear: bool = True
+) -> Decimal:
     """Value of a position.
 
     LEAN's ``CryptoFutureHolding.GetQuantityValue`` is one branch:
@@ -147,8 +149,13 @@ def notional(qty: Decimal, price: Decimal, contract_size: Decimal = ONE, linear:
     return abs(qty) * contract_size * (price if linear else ONE / price)
 
 
-def pnl(entry: Decimal, exit_: Decimal, qty_signed: Decimal, contract_size: Decimal = ONE,
-        linear: bool = True) -> Decimal:
+def pnl(
+    entry: Decimal,
+    exit_: Decimal,
+    qty_signed: Decimal,
+    contract_size: Decimal = ONE,
+    linear: bool = True,
+) -> Decimal:
     """Realized/unrealized PnL in the settlement currency."""
     if linear:
         return qty_signed * contract_size * (exit_ - entry)

@@ -17,16 +17,17 @@ from typing import Protocol
 from trident.core.enums import Liquidity, MarginMode, RejectReason, Side
 from trident.core.events import Bar, Millis, OrderBook
 from trident.core.instrument import Instrument
-from trident.core.money import ONE, ZERO, dec, safe_div
-from trident.core.orders import Order, OrderRequest
+from trident.core.money import ONE, ZERO, safe_div
+from trident.core.orders import OrderRequest
 from trident.core.position import Portfolio, Position
 
 # =============================================================================== fees
 
 
 class FeeModel(Protocol):
-    def fee(self, inst: Instrument, qty: Decimal, price: Decimal,
-            liquidity: Liquidity) -> tuple[Decimal, str]: ...
+    def fee(
+        self, inst: Instrument, qty: Decimal, price: Decimal, liquidity: Liquidity
+    ) -> tuple[Decimal, str]: ...
 
 
 @dataclass(slots=True)
@@ -44,8 +45,9 @@ class TieredFeeModel:
     #: negative maker fee = rebate
     allow_rebates: bool = True
 
-    def fee(self, inst: Instrument, qty: Decimal, price: Decimal,
-            liquidity: Liquidity) -> tuple[Decimal, str]:
+    def fee(
+        self, inst: Instrument, qty: Decimal, price: Decimal, liquidity: Liquidity
+    ) -> tuple[Decimal, str]:
         rate = (
             (self.maker_override if self.maker_override is not None else inst.maker_fee)
             if liquidity is Liquidity.MAKER
@@ -62,8 +64,15 @@ class TieredFeeModel:
 
 
 class SlippageModel(Protocol):
-    def slippage_bps(self, inst: Instrument, side: Side, qty: Decimal,
-                     price: Decimal, bar: Bar | None, book: OrderBook | None) -> float: ...
+    def slippage_bps(
+        self,
+        inst: Instrument,
+        side: Side,
+        qty: Decimal,
+        price: Decimal,
+        bar: Bar | None,
+        book: OrderBook | None,
+    ) -> float: ...
 
 
 @dataclass(slots=True)
@@ -79,8 +88,15 @@ class SquareRootImpactModel:
     min_half_spread_bps: float = 0.5
     max_bps: float = 200.0
 
-    def slippage_bps(self, inst: Instrument, side: Side, qty: Decimal, price: Decimal,
-                     bar: Bar | None, book: OrderBook | None) -> float:
+    def slippage_bps(
+        self,
+        inst: Instrument,
+        side: Side,
+        qty: Decimal,
+        price: Decimal,
+        bar: Bar | None,
+        book: OrderBook | None,
+    ) -> float:
         half_spread = self.min_half_spread_bps
         if book is not None:
             s = book.spread_bps
@@ -96,7 +112,7 @@ class SquareRootImpactModel:
 class FixedSlippageModel:
     bps: float = 1.0
 
-    def slippage_bps(self, inst, side, qty, price, bar, book) -> float:  # noqa: ANN001
+    def slippage_bps(self, inst, side, qty, price, bar, book) -> float:
         return self.bps
 
 
@@ -112,35 +128,43 @@ class BuyingPowerResult:
 
 
 class MarginModel(Protocol):
-    def initial_margin(self, inst: Instrument, qty: Decimal, price: Decimal,
-                       leverage: Decimal) -> Decimal: ...
+    def initial_margin(
+        self, inst: Instrument, qty: Decimal, price: Decimal, leverage: Decimal
+    ) -> Decimal: ...
 
     def maintenance_margin(self, inst: Instrument, qty: Decimal, mark: Decimal) -> Decimal: ...
 
-    def check(self, req: OrderRequest, inst: Instrument, price: Decimal,
-              pf: Portfolio) -> BuyingPowerResult: ...
+    def check(
+        self, req: OrderRequest, inst: Instrument, price: Decimal, pf: Portfolio
+    ) -> BuyingPowerResult: ...
 
-    def liquidation_price(self, pos: Position, inst: Instrument,
-                          pf: Portfolio) -> Decimal | None: ...
+    def liquidation_price(
+        self, pos: Position, inst: Instrument, pf: Portfolio
+    ) -> Decimal | None: ...
 
 
 @dataclass(slots=True)
 class SpotCashModel:
     """No leverage, no liquidation. Cash must cover notional plus fee."""
 
-    def initial_margin(self, inst, qty, price, leverage) -> Decimal:  # noqa: ANN001
+    def initial_margin(self, inst, qty, price, leverage) -> Decimal:
         return inst.notional_of(qty, price)
 
-    def maintenance_margin(self, inst, qty, mark) -> Decimal:  # noqa: ANN001
+    def maintenance_margin(self, inst, qty, mark) -> Decimal:
         return ZERO
 
-    def check(self, req: OrderRequest, inst: Instrument, price: Decimal,
-              pf: Portfolio) -> BuyingPowerResult:
+    def check(
+        self, req: OrderRequest, inst: Instrument, price: Decimal, pf: Portfolio
+    ) -> BuyingPowerResult:
         if req.side is Side.SELL:
             held = pf.position(inst.id).qty
             if req.qty > held:
-                return BuyingPowerResult(False, max(ZERO, held), RejectReason.INSUFFICIENT_CASH,
-                                         f"holding {held}, tried to sell {req.qty}")
+                return BuyingPowerResult(
+                    False,
+                    max(ZERO, held),
+                    RejectReason.INSUFFICIENT_CASH,
+                    f"holding {held}, tried to sell {req.qty}",
+                )
             return BuyingPowerResult(True, req.qty)
         cost = inst.notional_of(req.qty, price) * (ONE + inst.taker_fee)
         free = pf.free_cash
@@ -148,11 +172,12 @@ class SpotCashModel:
             from trident.core.money import max_affordable_qty
 
             mx = max_affordable_qty(free, price, inst.taker_fee, ZERO, inst.qty_step)
-            return BuyingPowerResult(False, mx, RejectReason.INSUFFICIENT_CASH,
-                                     f"need {cost}, free {free}")
+            return BuyingPowerResult(
+                False, mx, RejectReason.INSUFFICIENT_CASH, f"need {cost}, free {free}"
+            )
         return BuyingPowerResult(True, req.qty)
 
-    def liquidation_price(self, pos, inst, pf) -> Decimal | None:  # noqa: ANN001
+    def liquidation_price(self, pos, inst, pf) -> Decimal | None:
         return None
 
 
@@ -172,25 +197,32 @@ class IsolatedPerpModel:
 
     liq_buffer: Decimal = Decimal("0.05")
 
-    def initial_margin(self, inst: Instrument, qty: Decimal, price: Decimal,
-                       leverage: Decimal) -> Decimal:
+    def initial_margin(
+        self, inst: Instrument, qty: Decimal, price: Decimal, leverage: Decimal
+    ) -> Decimal:
         return safe_div(inst.notional_of(qty, price), max(leverage, ONE))
 
     def maintenance_margin(self, inst: Instrument, qty: Decimal, mark: Decimal) -> Decimal:
         return inst.maintenance_margin(inst.notional_of(qty, mark))
 
-    def check(self, req: OrderRequest, inst: Instrument, price: Decimal,
-              pf: Portfolio) -> BuyingPowerResult:
+    def check(
+        self, req: OrderRequest, inst: Instrument, price: Decimal, pf: Portfolio
+    ) -> BuyingPowerResult:
         pos = pf.position(inst.id)
         lev = req.leverage or pos.leverage or ONE
         if lev > inst.max_leverage:
-            return BuyingPowerResult(False, ZERO, RejectReason.MAX_LEVERAGE,
-                                     f"{lev}x > venue max {inst.max_leverage}x")
+            return BuyingPowerResult(
+                False, ZERO, RejectReason.MAX_LEVERAGE, f"{lev}x > venue max {inst.max_leverage}x"
+            )
         # reducing exposure never needs margin
-        reducing = req.reduce_only or (pos.qty != ZERO and (pos.qty > ZERO) != (req.side is Side.BUY))
+        reducing = req.reduce_only or (
+            pos.qty != ZERO and (pos.qty > ZERO) != (req.side is Side.BUY)
+        )
         if reducing:
             if req.reduce_only and req.qty > pos.abs_qty:
-                return BuyingPowerResult(True, pos.abs_qty, RejectReason.NONE, "clamped to position")
+                return BuyingPowerResult(
+                    True, pos.abs_qty, RejectReason.NONE, "clamped to position"
+                )
             return BuyingPowerResult(True, req.qty)
 
         im = self.initial_margin(inst, req.qty, price, lev)
@@ -199,12 +231,12 @@ class IsolatedPerpModel:
         if im + fee > free:
             max_notional = max(ZERO, (free - fee)) * lev
             mx = inst.round_qty(safe_div(max_notional, price * inst.contract_size))
-            return BuyingPowerResult(False, mx, RejectReason.INSUFFICIENT_MARGIN,
-                                     f"need {im + fee}, free {free}")
+            return BuyingPowerResult(
+                False, mx, RejectReason.INSUFFICIENT_MARGIN, f"need {im + fee}, free {free}"
+            )
         return BuyingPowerResult(True, req.qty)
 
-    def liquidation_price(self, pos: Position, inst: Instrument,
-                          pf: Portfolio) -> Decimal | None:
+    def liquidation_price(self, pos: Position, inst: Instrument, pf: Portfolio) -> Decimal | None:
         if not pos.is_open or pos.entry_price <= ZERO:
             return None
         qty = pos.abs_qty * inst.contract_size
@@ -239,8 +271,7 @@ class CrossPerpModel(IsolatedPerpModel):
     in the slice, so we use them.
     """
 
-    def liquidation_price(self, pos: Position, inst: Instrument,
-                          pf: Portfolio) -> Decimal | None:
+    def liquidation_price(self, pos: Position, inst: Instrument, pf: Portfolio) -> Decimal | None:
         if not pos.is_open or pos.entry_price <= ZERO:
             return None
         qty_signed = pos.qty * inst.contract_size
@@ -279,8 +310,7 @@ class CrossPerpModel(IsolatedPerpModel):
 class FundingModel(Protocol):
     def interval_ms(self, inst: Instrument) -> Millis: ...
 
-    def payment(self, pos: Position, inst: Instrument, rate: Decimal,
-                mark: Decimal) -> Decimal: ...
+    def payment(self, pos: Position, inst: Instrument, rate: Decimal, mark: Decimal) -> Decimal: ...
 
 
 @dataclass(slots=True)
@@ -295,8 +325,7 @@ class StandardFundingModel:
     def interval_ms(self, inst: Instrument) -> Millis:
         return inst.funding_interval_hours * 3_600_000
 
-    def payment(self, pos: Position, inst: Instrument, rate: Decimal,
-                mark: Decimal) -> Decimal:
+    def payment(self, pos: Position, inst: Instrument, rate: Decimal, mark: Decimal) -> Decimal:
         if not pos.is_open:
             return ZERO
         return pos.qty * inst.contract_size * mark * rate
@@ -330,8 +359,9 @@ class VenueRules:
             return self.spot_margin
         return self.cross_margin if mode is MarginMode.CROSS else self.isolated_margin
 
-    def validate(self, req: OrderRequest, inst: Instrument,
-                 reference_price: Decimal) -> ValidationResult:
+    def validate(
+        self, req: OrderRequest, inst: Instrument, reference_price: Decimal
+    ) -> ValidationResult:
         """Tick/lot/min-notional/price-bound checks, with rounding applied.
 
         Rounding happens *before* the fill, exactly as the venue would do it, so a
@@ -339,14 +369,15 @@ class VenueRules:
         """
         qty = inst.round_qty(req.qty)
         if qty <= ZERO:
-            return ValidationResult(False, RejectReason.SIZE_ZERO_AFTER_ROUNDING,
-                                    f"{req.qty} rounded to 0 at step {inst.qty_step}")
+            return ValidationResult(
+                False,
+                RejectReason.SIZE_ZERO_AFTER_ROUNDING,
+                f"{req.qty} rounded to 0 at step {inst.qty_step}",
+            )
         if qty < inst.min_qty:
-            return ValidationResult(False, RejectReason.MIN_QTY,
-                                    f"{qty} < min_qty {inst.min_qty}")
+            return ValidationResult(False, RejectReason.MIN_QTY, f"{qty} < min_qty {inst.min_qty}")
         if inst.max_qty is not None and qty > inst.max_qty:
-            return ValidationResult(False, RejectReason.MAX_QTY,
-                                    f"{qty} > max_qty {inst.max_qty}")
+            return ValidationResult(False, RejectReason.MAX_QTY, f"{qty} > max_qty {inst.max_qty}")
 
         px = req.price
         if px is not None:
@@ -362,8 +393,9 @@ class VenueRules:
         if ref > ZERO:
             notional = inst.notional_of(qty, ref)
             if notional < inst.min_notional:
-                return ValidationResult(False, RejectReason.MIN_NOTIONAL,
-                                        f"{notional} < {inst.min_notional}")
+                return ValidationResult(
+                    False, RejectReason.MIN_NOTIONAL, f"{notional} < {inst.min_notional}"
+                )
             if inst.max_notional is not None and notional > inst.max_notional:
                 return ValidationResult(False, RejectReason.MAX_NOTIONAL, f"{notional}")
 

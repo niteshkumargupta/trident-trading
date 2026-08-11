@@ -80,7 +80,7 @@ class LiquidationEngine:
             out.append(await self._liquidate(iid, pos, inst, liq, mark, sl.ts))
         return out
 
-    async def _liquidate(self, iid, pos, inst, liq, mark, ts) -> LiquidationRecord:  # noqa: ANN001
+    async def _liquidate(self, iid, pos, inst, liq, mark, ts) -> LiquidationRecord:
         ctx = self.ctx
         pf = ctx.portfolio
         equity_before = pf.equity

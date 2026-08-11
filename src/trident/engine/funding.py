@@ -29,7 +29,7 @@ class FundingPayment:
     instrument: InstrumentId
     rate: Decimal
     mark: Decimal
-    amount: Decimal          # positive = paid out of the account
+    amount: Decimal  # positive = paid out of the account
     estimated: bool = False
 
 
@@ -39,6 +39,9 @@ class FundingEngine:
     #: used only when no FundingRate data exists for an instrument
     fallback_rate: Decimal = ZERO
     payments: list[FundingPayment] = field(default_factory=list)
+    #: settlements processed while a position was open — the denominator that matters
+    settlements: int = 0
+    #: settlements where no FundingRate datum was available and the fallback was used
     estimated_count: int = 0
     _last_settled: dict[InstrumentId, Millis] = field(default_factory=dict)
 
@@ -53,12 +56,17 @@ class FundingEngine:
             if not inst.is_contract:
                 continue
             interval = self.ctx.rules_for_instrument(iid).funding_model.interval_ms(inst)
+
+            # Anchor to the boundary at or before the CURRENT position's open. Re-anchoring
+            # matters: without it, a position opened days after the last settlement walks
+            # every boundary in between and gets charged funding for a period during which
+            # the account was flat. `_last_settled` is per instrument, not per position, so
+            # it must be advanced whenever a new position starts after it.
+            anchor = pos.opened_ts - (pos.opened_ts % interval)
             last = self._last_settled.get(iid)
-            if last is None:
-                # anchor to the boundary at or before position open so we never
-                # retroactively charge for time we did not hold the position
-                self._last_settled[iid] = pos.opened_ts - (pos.opened_ts % interval)
-                last = self._last_settled[iid]
+            if last is None or last < anchor:
+                last = anchor
+                self._last_settled[iid] = last
 
             boundary = last + interval
             while boundary <= ts:
@@ -71,6 +79,9 @@ class FundingEngine:
                     rate = self.fallback_rate
                     mark = dec(sl.mark(iid))
                     estimated = True
+
+                self.settlements += 1
+                if estimated:
                     self.estimated_count += 1
 
                 if mark > ZERO and rate != ZERO:
@@ -89,10 +100,11 @@ class FundingEngine:
 
     def report(self) -> dict[str, object]:
         return {
-            "events": len(self.payments),
+            "settlements": self.settlements,
+            "payments": len(self.payments),
             "total_paid": float(self.total_paid),
-            "estimated_events": self.estimated_count,
+            "estimated_settlements": self.estimated_count,
             "estimated_fraction": (
-                self.estimated_count / len(self.payments) if self.payments else 0.0
+                self.estimated_count / self.settlements if self.settlements else 0.0
             ),
         }

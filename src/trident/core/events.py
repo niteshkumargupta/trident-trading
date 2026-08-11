@@ -19,7 +19,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from decimal import Decimal
 from typing import ClassVar
 
 import numpy as np
@@ -116,7 +115,7 @@ class Bar(MarketEvent):
 class Trade(MarketEvent):
     price: float = 0.0
     qty: float = 0.0
-    side: Side = Side.BUY          # aggressor side
+    side: Side = Side.BUY  # aggressor side
     trade_id: str = ""
 
     kind: ClassVar[DataKind] = DataKind.TRADES
@@ -260,7 +259,7 @@ class Slice:
                 return m
         if (bar := self.bars.get(iid)) is not None:
             return bar.close
-        if (tl := self.trades.get(iid)):
+        if tl := self.trades.get(iid):
             return tl[-1].price
         return float("nan")
 

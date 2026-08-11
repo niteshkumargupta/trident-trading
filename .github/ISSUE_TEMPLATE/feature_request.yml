@@ -1,0 +1,31 @@
+name: Feature request
+description: Propose something new
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read `docs/ARCHITECTURE.md` first. Many features already have a designed
+        home there; saying which layer yours belongs in makes the discussion much shorter.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you unable to do today?
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+    validations: {required: true}
+  - type: input
+    id: layer
+    attributes:
+      label: Which architectural layer does this belong to?
+      placeholder: "L3 reality models / L5 strategy / L6 research ..."
+  - type: textarea
+    id: prior_art
+    attributes:
+      label: Prior art
+      description: Does Freqtrade, Jesse, Hummingbot, LEAN, VectorBT or another framework do this? How, and what is wrong with their version?

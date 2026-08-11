@@ -157,8 +157,10 @@ class Synchronizer:
             marks=marks,
             open_interest=buf.get("oi", {}),
             liquidations={k: tuple(v) for k, v in buf.get("liq", {}).items()},
-            detail={k: tuple(sorted(v, key=lambda b: b.ts_event))
-                    for k, v in buf.get("detail", {}).items()},
+            detail={
+                k: tuple(sorted(v, key=lambda b: b.ts_event))
+                for k, v in buf.get("detail", {}).items()
+            },
         )
 
 
@@ -174,7 +176,16 @@ def bars_from_arrays(
 ) -> list[Bar]:
     ms = timeframe_ms(timeframe)
     return [
-        Bar(instrument=iid, ts_event=t, ts_recv=t + ms, open=oo, high=hh, low=ll,
-            close=cc, volume=vv, interval_ms=ms)
+        Bar(
+            instrument=iid,
+            ts_event=t,
+            ts_recv=t + ms,
+            open=oo,
+            high=hh,
+            low=ll,
+            close=cc,
+            volume=vv,
+            interval_ms=ms,
+        )
         for t, oo, hh, ll, cc, vv in zip(ts, o, h, l, c, v, strict=True)
     ]

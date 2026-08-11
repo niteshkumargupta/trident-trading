@@ -161,13 +161,16 @@ class BarFillModel:
 
         limit = o.request.price
         if limit is None:
-            return FillResult(rejected=True, reason=RejectReason.PRICE_OUT_OF_BOUNDS,
-                              note="limit order without a price")
+            return FillResult(
+                rejected=True,
+                reason=RejectReason.PRICE_OUT_OF_BOUNDS,
+                note="limit order without a price",
+            )
         lp = float(limit)
 
         if buy:
             if bar.open <= lp:
-                px = bar.open                       # gapped through: price improvement
+                px = bar.open  # gapped through: price improvement
             elif bar.low < lp or (cfg.touch_fills and bar.low <= lp):
                 px = lp
             else:
@@ -200,7 +203,9 @@ class BarFillModel:
         t = float(trig)
         buy = o.side is Side.BUY
         stop_like = o.order_type in (
-            OrderType.STOP_MARKET, OrderType.STOP_LIMIT, OrderType.TRAILING_STOP
+            OrderType.STOP_MARKET,
+            OrderType.STOP_LIMIT,
+            OrderType.TRAILING_STOP,
         )
         if ctx.is_entry_bar:
             # Only the close is safe on the entry bar: the extremes may predate the entry.
@@ -224,16 +229,20 @@ class BarFillModel:
             return bar.open
         return t if bar.high >= t else None
 
-    def _market_at(self, ref: Decimal, ctx: FillContext, cfg: FillConfig,
-                   taker: bool) -> FillResult:
+    def _market_at(
+        self, ref: Decimal, ctx: FillContext, cfg: FillConfig, taker: bool
+    ) -> FillResult:
         bar = ctx.bar
         assert bar is not None
         sign = 1 if ctx.order.side is Side.BUY else -1
         slipped = float(ref) * (1 + sign * self.slippage_bps / 1e4)
         px = _clamp_into_bar(slipped, bar, cfg)
         if px is None:
-            return FillResult(rejected=True, reason=RejectReason.SLIPPAGE_OUT_OF_BAR,
-                              note=f"slipped {slipped:.8g} outside [{bar.low}, {bar.high}]")
+            return FillResult(
+                rejected=True,
+                reason=RejectReason.SLIPPAGE_OUT_OF_BAR,
+                note=f"slipped {slipped:.8g} outside [{bar.low}, {bar.high}]",
+            )
         qty = _cap_by_volume(ctx.order.remaining, ctx, cfg)
         if qty <= ZERO:
             return FillResult(note="participation cap exhausted")
@@ -278,12 +287,17 @@ class BookWalkFillModel:
 
         want = float(o.remaining)
 
-        if o.order_type in (OrderType.MARKET, OrderType.STOP_MARKET,
-                            OrderType.TAKE_PROFIT_MARKET, OrderType.TRAILING_STOP):
+        if o.order_type in (
+            OrderType.MARKET,
+            OrderType.STOP_MARKET,
+            OrderType.TAKE_PROFIT_MARKET,
+            OrderType.TRAILING_STOP,
+        ):
             vwap, filled = book.vwap_for_qty(o.side, want)
             if filled <= 0:
-                return FillResult(rejected=True, reason=RejectReason.MARKET_CLOSED,
-                                  note="empty book")
+                return FillResult(
+                    rejected=True, reason=RejectReason.MARKET_CLOSED, note="empty book"
+                )
             return FillResult(qty=dec(filled), price=dec(vwap), liquidity=Liquidity.TAKER)
 
         limit = o.request.price
@@ -304,13 +318,12 @@ class BookWalkFillModel:
         # resting maker: only the trade tape can fill us
         traded_through = 0.0
         for t in ctx.trades:
-            if buy and t.price < lp:
-                traded_through += t.qty
-            elif buy and t.price == lp and t.side is Side.SELL:
-                traded_through += t.qty
-            elif (not buy) and t.price > lp:
-                traded_through += t.qty
-            elif (not buy) and t.price == lp and t.side is Side.BUY:
+            if (
+                (buy and t.price < lp)
+                or (buy and t.price == lp and t.side is Side.SELL)
+                or ((not buy) and t.price > lp)
+                or ((not buy) and t.price == lp and t.side is Side.BUY)
+            ):
                 traded_through += t.qty
         if traded_through <= 0:
             return FillResult(note="no trade through the level")

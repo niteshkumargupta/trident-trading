@@ -25,7 +25,8 @@ from decimal import Decimal
 from trident.core.enums import CloseType, MarginMode, PositionSide
 from trident.core.events import Millis
 from trident.core.instrument import Instrument, InstrumentId, InstrumentRegistry
-from trident.core.money import ONE, ZERO, dec, pnl as pnl_of, safe_div
+from trident.core.money import ONE, ZERO, dec, safe_div
+from trident.core.money import pnl as pnl_of
 from trident.core.orders import Fill
 
 
@@ -117,9 +118,9 @@ class Position:
         if same_direction:
             # increase: weighted-average entry
             new_qty = self.qty + signed
-            self.entry_price = (
-                self.entry_price * abs(self.qty) + fill.price * abs(signed)
-            ) / abs(new_qty)
+            self.entry_price = (self.entry_price * abs(self.qty) + fill.price * abs(signed)) / abs(
+                new_qty
+            )
             self.qty = new_qty
             self.entry_fills += 1
             out.opened_qty = abs(signed)
@@ -188,8 +189,8 @@ class ClosedTrade:
     close_type: CloseType
     leverage: Decimal = ONE
     tag: str = ""
-    max_favourable: Decimal = ZERO   # MFE, in quote
-    max_adverse: Decimal = ZERO      # MAE, in quote
+    max_favourable: Decimal = ZERO  # MFE, in quote
+    max_adverse: Decimal = ZERO  # MAE, in quote
 
     @property
     def net_pnl(self) -> Decimal:
@@ -252,7 +253,7 @@ class Portfolio:
 
     def set_marks(self, marks: dict[InstrumentId, float | Decimal]) -> None:
         for iid, px in marks.items():
-            if px == px and px:                       # not NaN, not zero
+            if px == px and px:  # not NaN, not zero
                 self.marks[iid] = dec(px)
                 self.positions.get(iid) and self.positions[iid].mark(dec(px))
 

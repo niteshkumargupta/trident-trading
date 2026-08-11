@@ -16,8 +16,8 @@ from enum import IntEnum, StrEnum, auto
 
 class InstrumentKind(StrEnum):
     SPOT = "spot"
-    PERP = "perp"          # USDT-M / USDC-M linear perpetual
-    FUTURE = "future"      # dated
+    PERP = "perp"  # USDT-M / USDC-M linear perpetual
+    FUTURE = "future"  # dated
     INVERSE_PERP = "inverse_perp"
 
     @property
@@ -53,7 +53,7 @@ class PositionMode(StrEnum):
 
 
 class MarginMode(StrEnum):
-    NONE = "none"          # spot
+    NONE = "none"  # spot
     ISOLATED = "isolated"
     CROSS = "cross"
 
@@ -87,7 +87,7 @@ class TimeInForce(StrEnum):
     IOC = "ioc"
     FOK = "fok"
     GTD = "gtd"
-    POST_ONLY = "post_only"   # a.k.a. ALO/GTX; reject if it would cross
+    POST_ONLY = "post_only"  # a.k.a. ALO/GTX; reject if it would cross
 
 
 class TriggerPriceType(StrEnum):
@@ -180,14 +180,14 @@ class CloseType(StrEnum):
 class SizeType(StrEnum):
     """VectorBT's cascade. Everything reduces to a signed base amount."""
 
-    AMOUNT = "amount"                 # base units
-    NOTIONAL = "notional"             # quote units
+    AMOUNT = "amount"  # base units
+    NOTIONAL = "notional"  # quote units
     PERCENT_EQUITY = "percent_equity"
     PERCENT_FREE = "percent_free"
     TARGET_AMOUNT = "target_amount"
     TARGET_NOTIONAL = "target_notional"
     TARGET_PERCENT = "target_percent"
-    RISK_FRACTION = "risk_fraction"   # size from stop distance + risk budget
+    RISK_FRACTION = "risk_fraction"  # size from stop distance + risk budget
 
 
 class RunMode(StrEnum):
@@ -219,12 +219,12 @@ class Fidelity(IntEnum):
     Higher is better. A result must never be reported without one.
     """
 
-    BAR_APPROX = 10       # OHLC only
-    BAR_DETAIL = 20       # OHLC + finer intrabar bars
-    TAPE = 30             # trade prints
-    L2_TOUCH = 40         # L2 book, fill on touch
-    L2_QUEUE = 50         # L2 book + queue position estimate
-    LIVE = 100            # real venue fills
+    BAR_APPROX = 10  # OHLC only
+    BAR_DETAIL = 20  # OHLC + finer intrabar bars
+    TAPE = 30  # trade prints
+    L2_TOUCH = 40  # L2 book, fill on touch
+    L2_QUEUE = 50  # L2 book + queue position estimate
+    LIVE = 100  # real venue fills
 
     @property
     def label(self) -> str:

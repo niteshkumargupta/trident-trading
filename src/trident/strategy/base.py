@@ -25,7 +25,6 @@ from typing import Any
 import numpy as np
 
 from trident.core.enums import (
-    CloseType,
     MarginMode,
     OrderType,
     Side,
@@ -36,7 +35,7 @@ from trident.core.enums import (
 from trident.core.errors import StrategyError
 from trident.core.events import Bar, Millis, Slice
 from trident.core.instrument import InstrumentId
-from trident.core.money import ONE, ZERO, dec, safe_div
+from trident.core.money import ONE, ZERO, dec
 from trident.core.orders import Fill, Order, OrderRequest
 from trident.core.position import ClosedTrade, Position
 from trident.engine.context import EngineContext
@@ -143,8 +142,8 @@ class Strategy:
         self.params = params
         for k, v in params.items():
             setattr(self, k, v)
-        self.ctx: EngineContext = None            # injected by the engine
-        self.execution = None                     # injected by the engine
+        self.ctx: EngineContext = None  # injected by the engine
+        self.execution = None  # injected by the engine
         self.views: dict[InstrumentId, DataView] = {}
         self._bar_count: int = 0
 
@@ -295,24 +294,80 @@ class Strategy:
         tag: str = "",
         tif: TimeInForce = TimeInForce.GTC,
     ) -> Order | None:
-        return await self._entry(Side.BUY, iid, qty, price, size, size_type, stop_loss,
-                                 take_profit, order_type, post_only, reduce_only, tag, tif)
+        return await self._entry(
+            Side.BUY,
+            iid,
+            qty,
+            price,
+            size,
+            size_type,
+            stop_loss,
+            take_profit,
+            order_type,
+            post_only,
+            reduce_only,
+            tag,
+            tif,
+        )
 
-    async def sell(self, iid, qty=None, price=None, *, size=None,  # noqa: ANN001
-                   size_type: SizeType = SizeType.PERCENT_EQUITY, stop_loss=None,
-                   take_profit=None, order_type=None, post_only: bool = False,
-                   reduce_only: bool = False, tag: str = "",
-                   tif: TimeInForce = TimeInForce.GTC) -> Order | None:
-        return await self._entry(Side.SELL, iid, qty, price, size, size_type, stop_loss,
-                                 take_profit, order_type, post_only, reduce_only, tag, tif)
+    async def sell(
+        self,
+        iid,
+        qty=None,
+        price=None,
+        *,
+        size=None,
+        size_type: SizeType = SizeType.PERCENT_EQUITY,
+        stop_loss=None,
+        take_profit=None,
+        order_type=None,
+        post_only: bool = False,
+        reduce_only: bool = False,
+        tag: str = "",
+        tif: TimeInForce = TimeInForce.GTC,
+    ) -> Order | None:
+        return await self._entry(
+            Side.SELL,
+            iid,
+            qty,
+            price,
+            size,
+            size_type,
+            stop_loss,
+            take_profit,
+            order_type,
+            post_only,
+            reduce_only,
+            tag,
+            tif,
+        )
 
-    async def _entry(self, side, iid, qty, price, size, size_type, stop_loss,  # noqa: ANN001
-                     take_profit, order_type, post_only, reduce_only, tag, tif):
+    async def _entry(
+        self,
+        side,
+        iid,
+        qty,
+        price,
+        size,
+        size_type,
+        stop_loss,
+        take_profit,
+        order_type,
+        post_only,
+        reduce_only,
+        tag,
+        tif,
+    ):
         if qty is None:
             if size is None:
                 return None
-            qty = self.size_for(iid, size, size_type, dec(price) if price else None,
-                                dec(stop_loss) if stop_loss else None)
+            qty = self.size_for(
+                iid,
+                size,
+                size_type,
+                dec(price) if price else None,
+                dec(stop_loss) if stop_loss else None,
+            )
         qty = dec(qty)
         if qty <= ZERO:
             return None
@@ -325,7 +380,17 @@ class Strategy:
 
                 order_type = infer_order_type(dec(price), self.price(iid), side)
 
-        order = await self.submit(
+        # Attached protective orders travel WITH the entry and are placed by the execution
+        # handler once it fills. Submitting them here would be reduce-only against a
+        # position that does not exist yet, and every one would be rejected — leaving the
+        # strategy running with no stop at all, silently.
+        meta: dict[str, Any] = {}
+        if stop_loss is not None:
+            meta["attach_sl"] = str(dec(stop_loss))
+        if take_profit is not None:
+            meta["attach_tp"] = str(dec(take_profit))
+
+        return await self.submit(
             OrderRequest(
                 instrument=iid,
                 side=side,
@@ -338,18 +403,20 @@ class Strategy:
                 reduce_only=reduce_only,
                 leverage=self.ctx.leverage_for(iid),
                 tag=tag,
+                meta=meta,
             )
         )
-        if stop_loss is not None:
-            await self.set_stop(iid, dec(stop_loss), qty, side.opposite(), tag=f"{tag}:sl")
-        if take_profit is not None:
-            await self.set_take_profit(iid, dec(take_profit), qty, side.opposite(),
-                                       tag=f"{tag}:tp")
-        return order
 
-    async def set_stop(self, iid: InstrumentId, trigger: Decimal, qty: Decimal | None = None,
-                       side: Side | None = None, *, limit: Decimal | None = None,
-                       tag: str = "sl") -> Order | None:
+    async def set_stop(
+        self,
+        iid: InstrumentId,
+        trigger: Decimal,
+        qty: Decimal | None = None,
+        side: Side | None = None,
+        *,
+        limit: Decimal | None = None,
+        tag: str = "sl",
+    ) -> Order | None:
         pos = self.position(iid)
         qty = dec(qty) if qty is not None else pos.abs_qty
         if qty <= ZERO:
@@ -357,17 +424,27 @@ class Strategy:
         side = side or (Side.SELL if pos.qty > ZERO else Side.BUY)
         return await self.submit(
             OrderRequest(
-                instrument=iid, side=side, qty=qty,
+                instrument=iid,
+                side=side,
+                qty=qty,
                 order_type=OrderType.STOP_LIMIT if limit else OrderType.STOP_MARKET,
                 price=dec(limit) if limit else None,
                 trigger_price=dec(trigger),
-                reduce_only=True, tag=tag,
+                reduce_only=True,
+                tag=tag,
             )
         )
 
-    async def set_take_profit(self, iid: InstrumentId, trigger: Decimal,
-                              qty: Decimal | None = None, side: Side | None = None, *,
-                              limit: Decimal | None = None, tag: str = "tp") -> Order | None:
+    async def set_take_profit(
+        self,
+        iid: InstrumentId,
+        trigger: Decimal,
+        qty: Decimal | None = None,
+        side: Side | None = None,
+        *,
+        limit: Decimal | None = None,
+        tag: str = "tp",
+    ) -> Order | None:
         pos = self.position(iid)
         qty = dec(qty) if qty is not None else pos.abs_qty
         if qty <= ZERO:
@@ -375,17 +452,24 @@ class Strategy:
         side = side or (Side.SELL if pos.qty > ZERO else Side.BUY)
         return await self.submit(
             OrderRequest(
-                instrument=iid, side=side, qty=qty,
-                order_type=OrderType.TAKE_PROFIT_LIMIT if limit
-                else OrderType.TAKE_PROFIT_MARKET,
+                instrument=iid,
+                side=side,
+                qty=qty,
+                order_type=OrderType.TAKE_PROFIT_LIMIT if limit else OrderType.TAKE_PROFIT_MARKET,
                 price=dec(limit) if limit else None,
                 trigger_price=dec(trigger),
-                reduce_only=True, tag=tag,
+                reduce_only=True,
+                tag=tag,
             )
         )
 
-    async def set_trailing_stop(self, iid: InstrumentId, delta: Decimal | float,
-                                qty: Decimal | None = None, tag: str = "trail") -> Order | None:
+    async def set_trailing_stop(
+        self,
+        iid: InstrumentId,
+        delta: Decimal | float,
+        qty: Decimal | None = None,
+        tag: str = "trail",
+    ) -> Order | None:
         pos = self.position(iid)
         qty = dec(qty) if qty is not None else pos.abs_qty
         if qty <= ZERO:
@@ -393,9 +477,12 @@ class Strategy:
         side = Side.SELL if pos.qty > ZERO else Side.BUY
         return await self.submit(
             OrderRequest(
-                instrument=iid, side=side, qty=qty,
+                instrument=iid,
+                side=side,
+                qty=qty,
                 order_type=OrderType.TRAILING_STOP,
-                reduce_only=True, tag=tag,
+                reduce_only=True,
+                tag=tag,
                 meta={"trail_delta": str(dec(delta))},
             )
         )
@@ -436,7 +523,7 @@ def safe_call(name: str):
         async def wrapper(self, *a, **kw):
             try:
                 return await fn(self, *a, **kw)
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 if self.ctx is not None:
                     self.ctx.stats.strategy_errors += 1
                 raise StrategyError(name, e) from e

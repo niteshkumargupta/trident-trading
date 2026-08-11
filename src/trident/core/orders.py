@@ -179,8 +179,15 @@ class Order:
 
     # ------------------------------------------------------------------ mutation
 
-    def record(self, ts: Millis, event: str, *, reason: RejectReason = RejectReason.NONE,
-               note: str = "", **extra: Any) -> None:
+    def record(
+        self,
+        ts: Millis,
+        event: str,
+        *,
+        reason: RejectReason = RejectReason.NONE,
+        note: str = "",
+        **extra: Any,
+    ) -> None:
         self.updated_ts = ts
         self.log.append(
             OrderLogEntry(
@@ -203,9 +210,7 @@ class Order:
             self.avg_fill_price = (prev_notional + fill.qty * fill.price) / self.filled_qty
         self.fees_paid += fill.fee
         self.fills.append(fill)
-        self.status = (
-            OrderStatus.FILLED if self.remaining <= ZERO else OrderStatus.PARTIALLY_FILLED
-        )
+        self.status = OrderStatus.FILLED if self.remaining <= ZERO else OrderStatus.PARTIALLY_FILLED
         self.record(fill.ts, "fill", note=f"{fill.qty}@{fill.price} {fill.liquidity.value}")
 
     def open(self, ts: Millis, venue_id: str | None = None) -> None:
@@ -257,8 +262,9 @@ def make_order(req: OrderRequest, ts: Millis, prefix: str = "TRI") -> Order:
 # --------------------------------------------------------------------------- helpers
 
 
-def infer_order_type(price: Decimal | None, reference: Decimal, side: Side,
-                     tolerance_bps: Decimal = Decimal(2)) -> OrderType:
+def infer_order_type(
+    price: Decimal | None, reference: Decimal, side: Side, tolerance_bps: Decimal = Decimal(2)
+) -> OrderType:
     """Jesse's ergonomic trick: the author writes ``buy = qty, price`` and never names a
     type. ``price ~= reference`` -> market; above -> stop for a buy, limit for a sell.
 

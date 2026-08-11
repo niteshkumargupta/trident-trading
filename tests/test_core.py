@@ -7,7 +7,12 @@ from decimal import Decimal
 import pytest
 
 from trident.core.enums import InstrumentKind, Liquidity, Side
-from trident.core.instrument import InstrumentId, LeverageTier, synthetic_instrument
+from trident.core.instrument import (
+    InstrumentId,
+    InstrumentRegistry,
+    LeverageTier,
+    synthetic_instrument,
+)
 from trident.core.money import (
     Rounding,
     max_affordable_qty,
@@ -18,7 +23,6 @@ from trident.core.money import (
 )
 from trident.core.orders import Fill, infer_order_type
 from trident.core.position import Portfolio, Position
-from trident.core.instrument import InstrumentRegistry
 
 D = Decimal
 
@@ -83,8 +87,7 @@ def test_portfolio_equity_is_a_pure_function():
     pf = Portfolio(registry=reg)
     pf.fund("USDT", D(10_000))
 
-    pf.apply_fill(Fill("o", inst.id, Side.BUY, D(1), D(100), D(0), "USDT",
-                       Liquidity.TAKER, 0))
+    pf.apply_fill(Fill("o", inst.id, Side.BUY, D(1), D(100), D(0), "USDT", Liquidity.TAKER, 0))
     # 1 contract, contract_size 1: uPnL = 1 * (110 - 100) = 10
     pf.set_marks({inst.id: D(110)})
     assert pf.equity == D(10_010)

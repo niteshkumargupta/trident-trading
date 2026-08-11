@@ -15,7 +15,6 @@ backtests lie.
 
 from __future__ import annotations
 
-import asyncio
 from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -24,15 +23,12 @@ from typing import Protocol
 
 from trident.core.enums import (
     CloseType,
-    Liquidity,
-    OrderStatus,
     OrderType,
     RejectReason,
     Side,
-    TimeInForce,
     TradingMode,
 )
-from trident.core.events import Millis, Slice
+from trident.core.events import Slice
 from trident.core.money import ONE, ZERO, dec
 from trident.core.orders import Fill, Order, OrderRequest, make_order
 from trident.engine.context import EngineContext
@@ -43,7 +39,7 @@ from trident.engine.reality import ValidationResult
 class ExecutionHandler(Protocol):
     async def submit(self, req: OrderRequest) -> Order: ...
     async def cancel(self, order: Order, reason: str = "") -> bool: ...
-    async def cancel_all(self, instrument=None, reason: str = "") -> int: ...  # noqa: ANN001
+    async def cancel_all(self, instrument=None, reason: str = "") -> int: ...
     async def process_pending(self, sl: Slice) -> list[Fill]: ...
     @property
     def open_orders(self) -> list[Order]: ...
@@ -77,6 +73,7 @@ class SimulatedExecution:
     on_reject: Callable[[Order], None] | None = None
 
     _orders: dict[str, Order] = field(default_factory=dict)
+    _attached_done: set[str] = field(default_factory=set)
     _live: list[Order] = field(default_factory=list)
     _volume_used: dict[tuple, float] = field(default_factory=lambda: defaultdict(float))
 
@@ -99,8 +96,11 @@ class SimulatedExecution:
             return self._rejected(order)
 
         if not ctx.warmed_up:
-            order.reject(ts, RejectReason.NOT_WARMED_UP,
-                         "indicators not formed; no order may be submitted before warmup")
+            order.reject(
+                ts,
+                RejectReason.NOT_WARMED_UP,
+                "indicators not formed; no order may be submitted before warmup",
+            )
             return self._rejected(order)
 
         v: ValidationResult = rules.validate(req, inst, ref)
@@ -164,7 +164,7 @@ class SimulatedExecution:
             self._live.remove(order)
         return True
 
-    async def cancel_all(self, instrument=None, reason: str = "") -> int:  # noqa: ANN001
+    async def cancel_all(self, instrument=None, reason: str = "") -> int:
         targets = [o for o in self._live if instrument is None or o.instrument == instrument]
         for o in targets:
             await self.cancel(o, reason)
@@ -181,7 +181,7 @@ class SimulatedExecution:
     def all_orders(self) -> list[Order]:
         return list(self._orders.values())
 
-    def orders_for(self, instrument) -> list[Order]:  # noqa: ANN001
+    def orders_for(self, instrument) -> list[Order]:
         return [o for o in self._live if o.instrument == instrument]
 
     # ------------------------------------------------------------------ matching
@@ -204,8 +204,75 @@ class SimulatedExecution:
             if f is not None:
                 fills.append(f)
 
+        # Attached stop-loss / take-profit are placed only once the entry has actually
+        # filled. Submitting them alongside the entry — which is the obvious thing to do —
+        # gets them rejected as reduce-only against a position that does not exist yet,
+        # and the strategy silently runs with no protection.
+        for f in fills:
+            await self._place_attached(self._orders.get(f.order_id))
+
+        # OCO by construction: once a position is flat, its remaining protective orders are
+        # dead. A venue cancels them; a simulator that leaves them resting will happily
+        # "fill" a stop against a position you no longer hold.
+        for iid in {f.instrument for f in fills}:
+            if not ctx.portfolio.position(iid).is_open:
+                for o in [o for o in self._live if o.instrument == iid and o.request.reduce_only]:
+                    await self.cancel(o, reason="position flat")
+
         self._live = [o for o in self._live if o.is_live]
         return fills
+
+    async def _place_attached(self, o: Order | None) -> None:
+        if o is None or o.client_order_id in self._attached_done:
+            return
+        meta = o.request.meta or {}
+        sl_px, tp_px = meta.get("attach_sl"), meta.get("attach_tp")
+        trail = meta.get("attach_trail")
+        if not (sl_px or tp_px or trail):
+            return
+        self._attached_done.add(o.client_order_id)
+        exit_side = o.side.opposite()
+        base = o.request.tag or "attached"
+
+        if sl_px:
+            await self.submit(
+                OrderRequest(
+                    instrument=o.instrument,
+                    side=exit_side,
+                    qty=o.qty,
+                    order_type=OrderType.STOP_MARKET,
+                    trigger_price=dec(sl_px),
+                    reduce_only=True,
+                    tag=f"{base}:sl",
+                    parent_id=o.client_order_id,
+                )
+            )
+        if tp_px:
+            await self.submit(
+                OrderRequest(
+                    instrument=o.instrument,
+                    side=exit_side,
+                    qty=o.qty,
+                    order_type=OrderType.TAKE_PROFIT_MARKET,
+                    trigger_price=dec(tp_px),
+                    reduce_only=True,
+                    tag=f"{base}:tp",
+                    parent_id=o.client_order_id,
+                )
+            )
+        if trail:
+            await self.submit(
+                OrderRequest(
+                    instrument=o.instrument,
+                    side=exit_side,
+                    qty=o.qty,
+                    order_type=OrderType.TRAILING_STOP,
+                    reduce_only=True,
+                    tag=f"{base}:trail",
+                    parent_id=o.client_order_id,
+                    meta={"trail_delta": str(trail)},
+                )
+            )
 
     def _try_fill(self, o: Order, sl: Slice) -> Fill | None:
         ctx = self.ctx
@@ -336,7 +403,7 @@ class SimulatedExecution:
 
                 o.request = replace(o.request, trigger_price=new_trigger)
 
-    def _reference_price(self, iid) -> Decimal:  # noqa: ANN001
+    def _reference_price(self, iid) -> Decimal:
         sl = self.ctx.last_slice
         if sl is None:
             return ZERO
@@ -345,7 +412,7 @@ class SimulatedExecution:
 
     # ------------------------------------------------------------------ convenience
 
-    async def close_position(self, iid, tag: str = "close") -> Order | None:  # noqa: ANN001
+    async def close_position(self, iid, tag: str = "close") -> Order | None:
         pos = self.ctx.portfolio.position(iid)
         if not pos.is_open:
             return None
