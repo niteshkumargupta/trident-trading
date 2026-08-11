@@ -61,13 +61,13 @@ all = ["trident-trading[opt,rl,llm,api,plot]"]
 trident = "trident.cli.main:app"
 
 [project.urls]
-Homepage = "https://github.com/niteshkumargupta/trident"
-Repository = "https://github.com/niteshkumargupta/trident"
-Documentation = "https://github.com/niteshkumargupta/trident/blob/main/docs/ARCHITECTURE.md"
-Teardown = "https://github.com/niteshkumargupta/trident/blob/main/docs/TEARDOWN.md"
-Roadmap = "https://github.com/niteshkumargupta/trident/blob/main/ROADMAP.md"
-Changelog = "https://github.com/niteshkumargupta/trident/blob/main/CHANGELOG.md"
-Issues = "https://github.com/niteshkumargupta/trident/issues"
+Homepage = "https://github.com/niteshkumargupta/trident-trading"
+Repository = "https://github.com/niteshkumargupta/trident-trading"
+Documentation = "https://github.com/niteshkumargupta/trident-trading/blob/main/docs/ARCHITECTURE.md"
+Teardown = "https://github.com/niteshkumargupta/trident-trading/blob/main/docs/TEARDOWN.md"
+Roadmap = "https://github.com/niteshkumargupta/trident-trading/blob/main/ROADMAP.md"
+Changelog = "https://github.com/niteshkumargupta/trident-trading/blob/main/CHANGELOG.md"
+Issues = "https://github.com/niteshkumargupta/trident-trading/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/trident"]

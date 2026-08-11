@@ -88,5 +88,5 @@ alternative:
 - 29 tests covering core invariants and engine invariants, including lookahead,
   fill-rule, funding-accounting, attached-order and liquidation regression tests.
 
-[Unreleased]: https://github.com/niteshkumargupta/trident/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/niteshkumargupta/trident/releases/tag/v0.1.0
+[Unreleased]: https://github.com/niteshkumargupta/trident-trading/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/niteshkumargupta/trident-trading/releases/tag/v0.1.0

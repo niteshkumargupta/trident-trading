@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/niteshkumargupta/trident/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/niteshkumargupta/trident/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/niteshkumargupta/trident-trading/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/niteshkumargupta/trident-trading/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://pypi.org/project/trident-trading/"><img alt="PyPI" src="https://img.shields.io/pypi/v/trident-trading.svg"></a>
   <img alt="Python" src="https://img.shields.io/pypi/pyversions/trident-trading.svg">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green.svg"></a>
@@ -69,7 +69,7 @@ pip install trident-trading          # import name is `trident`
 or from source, which is what you want at this stage:
 
 ```bash
-git clone https://github.com/niteshkumargupta/trident.git && cd trident
+git clone https://github.com/niteshkumargupta/trident-trading.git && cd trident
 pip install -e ".[dev]"
 pytest -q                            # 29 tests
 python examples/quickstart.py        # no network needed — synthetic data

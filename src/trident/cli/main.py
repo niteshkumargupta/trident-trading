@@ -99,7 +99,7 @@ def roadmap() -> None:
     for r in rows:
         t.add_row(*r)
     console.print(t)
-    console.print("\nFull detail: https://github.com/niteshkumargupta/trident/blob/main/ROADMAP.md")
+    console.print("\nFull detail: https://github.com/niteshkumargupta/trident-trading/blob/main/ROADMAP.md")
 
 
 @app.command()
